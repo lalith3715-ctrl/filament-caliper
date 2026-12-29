@@ -1,5 +1,6 @@
 /**
- * Player-controlled Filament Caliper with adjustable jaws.
+ * Tungsten-Glow Vernier Caliper with movable main (external)
+ * and secondary (internal) jaws.
  */
 export class Caliper {
   /**
@@ -28,7 +29,6 @@ export class Caliper {
    * @param {import('./input.js').InputManager} input
    */
   update(dt, input) {
-    // Keyboard movement (WASD / Arrow keys)
     let dx = 0;
     let dy = 0;
     if (input.isKeyDown("KeyA") || input.isKeyDown("ArrowLeft")) dx -= 1;
@@ -41,17 +41,14 @@ export class Caliper {
       this.x += (dx / len) * this.moveSpeed * dt;
       this.y += (dy / len) * this.moveSpeed * dt;
     } else if (input.mouse.isDown) {
-      // Smoothly follow mouse when dragging
       const lerp = Math.min(1, dt * 16);
       this.x += (input.mouse.x - this.x) * lerp;
       this.y += (input.mouse.y - this.y) * lerp;
     }
 
-    // Clamp position inside laboratory bounds
     this.x = Math.max(40, Math.min(this.boundsWidth - 40, this.x));
-    this.y = Math.max(60, Math.min(this.boundsHeight - 70, this.y));
+    this.y = Math.max(80, Math.min(this.boundsHeight - 80, this.y));
 
-    // Jaw aperture control: Q/E, [ / ], or mouse wheel
     let jawDelta = 0;
     if (input.isKeyDown("KeyQ") || input.isKeyDown("BracketLeft")) jawDelta -= 1;
     if (input.isKeyDown("KeyE") || input.isKeyDown("BracketRight")) jawDelta += 1;
@@ -63,7 +60,6 @@ export class Caliper {
     this.aperture += jawDelta * this.jawSpeed * dt;
     this.aperture = Math.max(this.minAperture, Math.min(this.maxAperture, this.aperture));
 
-    // Spacebar or left-click engages clamp highlight
     this.isClamping = input.isKeyDown("Space") || input.mouse.isDown;
   }
 
@@ -72,70 +68,168 @@ export class Caliper {
    */
   render(ctx) {
     const halfGap = this.aperture / 2;
-    const beamY = this.y - 36;
-    const jawTop = beamY + 12;
-    const jawBottom = this.y + 28;
+    const beamY = this.y - 12;
+    const beamH = 18;
+    const beamLeft = this.x - 125;
+    const beamW = 250;
+
+    const leftJawX = this.x - halfGap;
+    const rightJawX = this.x + halfGap;
 
     ctx.save();
 
-    // Main horizontal vernier beam
-    ctx.fillStyle = "#252b36";
-    ctx.fillRect(this.x - 105, beamY, 210, 12);
-    ctx.strokeStyle = "#64748b";
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(this.x - 105, beamY, 210, 12);
+    // 1. Main horizontal vernier beam
+    const beamGrad = ctx.createLinearGradient(0, beamY, 0, beamY + beamH);
+    beamGrad.addColorStop(0, "#2c3340");
+    beamGrad.addColorStop(0.5, "#1e242d");
+    beamGrad.addColorStop(1, "#14181f");
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(beamLeft, beamY, beamW, beamH);
 
-    // Scale ticks on beam
+    ctx.strokeStyle = "#525e70";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(beamLeft, beamY, beamW, beamH);
+
+    // Millimeter & sub-millimeter graduations
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 1;
     ctx.beginPath();
-    for (let tx = this.x - 95; tx <= this.x + 95; tx += 10) {
+    for (let tx = beamLeft + 12; tx <= beamLeft + beamW - 12; tx += 6) {
+      const idx = Math.round((tx - (beamLeft + 12)) / 6);
+      const tickH = idx % 5 === 0 ? 8 : 4;
       ctx.moveTo(tx, beamY);
-      ctx.lineTo(tx, beamY + (tx % 20 === 0 ? 6 : 3));
+      ctx.lineTo(tx, beamY + tickH);
     }
     ctx.stroke();
 
-    // Left (fixed) jaw
-    this._renderJaw(ctx, this.x - halfGap, jawTop, jawBottom, -1);
+    // 2. Fixed Left Assembly (Main + Secondary Jaws)
+    this._renderMainJaw(ctx, leftJawX, beamY + beamH, -1);
+    this._renderSecondaryJaw(ctx, leftJawX, beamY, -1);
 
-    // Right (sliding) jaw
-    this._renderJaw(ctx, this.x + halfGap, jawTop, jawBottom, 1);
+    // 3. Movable Right Vernier Carriage (Main + Secondary Jaws + Thumbscrew)
+    this._renderVernierCarriage(ctx, rightJawX, beamY, beamH);
+    this._renderMainJaw(ctx, rightJawX, beamY + beamH, 1);
+    this._renderSecondaryJaw(ctx, rightJawX, beamY, 1);
 
-    // Tungsten measurement readout
+    // 4. Tungsten-glow measurement readout badge
     const mm = (this.aperture * 0.25).toFixed(1);
+    ctx.save();
+    ctx.shadowColor = "#ff7b00";
+    ctx.shadowBlur = this.isClamping ? 12 : 6;
     ctx.fillStyle = this.isClamping ? "#ffd166" : "#ff9e2c";
-    ctx.font = "12px monospace";
+    ctx.font = "bold 12px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(`${mm} mm`, this.x, beamY - 5);
+    ctx.fillText(`${mm} mm`, this.x, beamY - 34);
+    ctx.restore();
 
     ctx.restore();
   }
 
   /**
+   * Lower main jaw for external measurements.
    * @param {CanvasRenderingContext2D} ctx
-   * @param {number} x
-   * @param {number} top
-   * @param {number} bottom
+   * @param {number} x Inner contact edge X
+   * @param {number} topY Top Y (bottom of beam)
    * @param {number} dir -1 for left jaw, 1 for right jaw
    */
-  _renderJaw(ctx, x, top, bottom, dir) {
-    const width = 12;
-    const drawX = dir < 0 ? x - width : x;
+  _renderMainJaw(ctx, x, topY, dir) {
+    const jawLen = 52;
+    const baseW = 16;
+    const tipW = 5;
 
-    // Metallic jaw body
-    ctx.fillStyle = "#333c4a";
-    ctx.fillRect(drawX, top, width, bottom - top);
+    ctx.beginPath();
+    ctx.moveTo(x, topY);
+    ctx.lineTo(x + dir * baseW, topY);
+    ctx.lineTo(x + dir * tipW, topY + jawLen);
+    ctx.lineTo(x, topY + jawLen);
+    ctx.closePath();
+
+    ctx.fillStyle = "#2b323d";
+    ctx.fill();
     ctx.strokeStyle = "#64748b";
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(drawX, top, width, bottom - top);
+    ctx.stroke();
 
-    // Glowing tungsten contact tip
+    // Glowing tungsten contact edge
+    ctx.save();
+    ctx.shadowColor = "#ff7b00";
+    ctx.shadowBlur = this.isClamping ? 16 : 9;
+    ctx.strokeStyle = this.isClamping ? "#ffd166" : "#ff8c1a";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x, topY + 6);
+    ctx.lineTo(x, topY + jawLen);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /**
+   * Upper secondary jaw for internal measurements.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x Inner contact edge X
+   * @param {number} bottomY Bottom Y (top of beam)
+   * @param {number} dir -1 for left jaw, 1 for right jaw
+   */
+  _renderSecondaryJaw(ctx, x, bottomY, dir) {
+    const jawH = 26;
+    const baseW = 12;
+
+    ctx.beginPath();
+    ctx.moveTo(x, bottomY);
+    ctx.lineTo(x + dir * baseW, bottomY);
+    ctx.lineTo(x, bottomY - jawH);
+    ctx.closePath();
+
+    ctx.fillStyle = "#2b323d";
+    ctx.fill();
+    ctx.strokeStyle = "#64748b";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Glowing tungsten tip on secondary jaw
     ctx.save();
     ctx.shadowColor = "#ff7b00";
     ctx.shadowBlur = this.isClamping ? 14 : 8;
-    ctx.fillStyle = this.isClamping ? "#ffd166" : "#ff8c1a";
-    ctx.fillRect(dir < 0 ? x - 3 : x, bottom - 14, 3, 14);
+    ctx.strokeStyle = this.isClamping ? "#ffd166" : "#ff8c1a";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, bottomY - 4);
+    ctx.lineTo(x, bottomY - jawH);
+    ctx.stroke();
     ctx.restore();
+  }
+
+  /**
+   * Sliding vernier carriage with index line and locking thumbscrew.
+   * @param {CanvasRenderingContext2D} ctx
+   * @param {number} x
+   * @param {number} beamY
+   * @param {number} beamH
+   */
+  _renderVernierCarriage(ctx, x, beamY, beamH) {
+    const carriageW = 34;
+    const carriageH = beamH + 8;
+    const cy = beamY - 4;
+
+    ctx.fillStyle = "#353e4d";
+    ctx.fillRect(x, cy, carriageW, carriageH);
+    ctx.strokeStyle = "#7c8ba1";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x, cy, carriageW, carriageH);
+
+    // Tungsten vernier index line
+    ctx.strokeStyle = "#ff9e2c";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 3, cy + 2);
+    ctx.lineTo(x + 3, cy + carriageH - 2);
+    ctx.stroke();
+
+    // Locking thumbscrew on top of carriage
+    ctx.fillStyle = "#475569";
+    ctx.fillRect(x + carriageW / 2 - 4, cy - 6, 8, 6);
+    ctx.strokeStyle = "#94a3b8";
+    ctx.strokeRect(x + carriageW / 2 - 4, cy - 6, 8, 6);
   }
 }
