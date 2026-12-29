@@ -1,4 +1,6 @@
 import { LabEnvironment } from "./environment.js";
+import { InputManager } from "./input.js";
+import { Caliper } from "./caliper.js";
 
 /**
  * Core Game class managing state, update loop, and rendering pipeline.
@@ -17,6 +19,8 @@ export class Game {
     this.height = height;
 
     this.environment = new LabEnvironment(width, height);
+    this.input = new InputManager(canvas, width, height);
+    this.caliper = new Caliper(width / 2, height / 2, width, height);
 
     this.elapsedTime = 0;
     this.fps = 0;
@@ -31,6 +35,7 @@ export class Game {
   update(dt) {
     this.elapsedTime += dt;
     this.environment.update(dt);
+    this.caliper.update(dt, this.input);
 
     this._frameCount += 1;
     this._fpsTimer += dt;
@@ -50,11 +55,18 @@ export class Game {
     // Render 2D vacuum tube laboratory background
     this.environment.render(ctx);
 
+    // Render player-controlled caliper
+    this.caliper.render(ctx);
+
     // HUD / Foundation status
     ctx.fillStyle = "#ffb347";
     ctx.font = "13px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Canvas: ${width}x${height} | FPS: ${this.fps}`, 14, 14);
+    ctx.fillText(
+      `Canvas: ${width}x${height} | FPS: ${this.fps} | Move: WASD/Arrows/Drag | Jaws: Q/E or Wheel`,
+      14,
+      14
+    );
   }
 }
