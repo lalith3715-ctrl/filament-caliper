@@ -1,6 +1,8 @@
 import { LabEnvironment } from "./environment.js";
 import { InputManager } from "./input.js";
 import { Caliper } from "./caliper.js";
+import { PartManager } from "./parts.js";
+import { MeasurementSystem } from "./measurement.js";
 
 /**
  * Core Game class managing state, update loop, and rendering pipeline.
@@ -21,6 +23,8 @@ export class Game {
     this.environment = new LabEnvironment(width, height);
     this.input = new InputManager(canvas, width, height);
     this.caliper = new Caliper(width / 2, height / 2, width, height);
+    this.partManager = new PartManager(width, height);
+    this.measurement = new MeasurementSystem();
 
     this.elapsedTime = 0;
     this.fps = 0;
@@ -35,7 +39,9 @@ export class Game {
   update(dt) {
     this.elapsedTime += dt;
     this.environment.update(dt);
+    this.partManager.update(dt);
     this.caliper.update(dt, this.input);
+    this.measurement.update(dt, this.caliper, this.partManager);
 
     this._frameCount += 1;
     this._fpsTimer += dt;
@@ -55,8 +61,14 @@ export class Game {
     // Render 2D vacuum tube laboratory background
     this.environment.render(ctx);
 
+    // Render incoming parts
+    this.partManager.render(ctx);
+
     // Render player-controlled caliper
     this.caliper.render(ctx);
+
+    // Render measurement HUD
+    this.measurement.render(ctx, width);
 
     // HUD / Foundation status
     ctx.fillStyle = "#ffb347";
