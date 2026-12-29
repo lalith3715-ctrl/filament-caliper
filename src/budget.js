@@ -11,6 +11,8 @@ export class MoveBudgetSystem {
     this.movesRemaining = initialMoves;
     this._wasMoving = false;
     this._wasAdjustingJaws = false;
+    this._refundText = "";
+    this._refundTimer = 0;
   }
 
   get isExhausted() {
@@ -20,7 +22,10 @@ export class MoveBudgetSystem {
   /**
    * @param {import('./input.js').InputManager} input
    */
-  update(input) {
+  update(input, dt = 0) {
+    if (this._refundTimer > 0) {
+      this._refundTimer = Math.max(0, this._refundTimer - dt);
+    }
     if (this.isExhausted) return;
 
     const isMovingKeys =
@@ -59,6 +64,17 @@ export class MoveBudgetSystem {
   }
 
   /**
+   * Refund moves as a reward for an exact-match measurement and sort.
+   * @param {number} amount
+   */
+  refundMoves(amount) {
+    if (amount <= 0) return;
+    this.movesRemaining = Math.min(this.maxMoves, this.movesRemaining + amount);
+    this._refundText = `+${amount} MOVES (EXACT)`;
+    this._refundTimer = 2.0;
+  }
+
+  /**
    * @param {CanvasRenderingContext2D} ctx
    * @param {number} width
    */
@@ -74,6 +90,11 @@ export class MoveBudgetSystem {
     } else {
       ctx.fillStyle = this.movesRemaining <= 10 ? "#ff8c1a" : "#e2e8f0";
       ctx.fillText(`Moves: ${this.movesRemaining} / ${this.maxMoves}`, width / 2, 14);
+    }
+
+    if (this._refundTimer > 0) {
+      ctx.fillStyle = "#34d399";
+      ctx.fillText(this._refundText, width / 2, 34);
     }
     ctx.restore();
   }

@@ -28,8 +28,9 @@ export class SortingSystem {
    * @param {number} dt
    * @param {import('./caliper.js').Caliper} caliper
    * @param {import('./parts.js').PartManager} partManager
+   * @param {import('./budget.js').MoveBudgetSystem} [budget]
    */
-  update(dt, caliper, partManager) {
+  update(dt, caliper, partManager, budget) {
     if (this.feedbackTimer > 0) {
       this.feedbackTimer = Math.max(0, this.feedbackTimer - dt);
     }
@@ -66,7 +67,15 @@ export class SortingSystem {
       if (bin) {
         if (bin.id === part.category) {
           this.sortedCount += 1;
-          this.feedback = { ok: true, text: `SORTED: ${part.name} → ${bin.id}` };
+          if (part.exactMatch && budget) {
+            budget.refundMoves(2);
+            this.feedback = {
+              ok: true,
+              text: `EXACT SORT: ${part.name} → ${bin.id} (+2 Moves)`,
+            };
+          } else {
+            this.feedback = { ok: true, text: `SORTED: ${part.name} → ${bin.id}` };
+          }
           partManager.parts = partManager.parts.filter((p) => p !== part);
         } else {
           this.wrongSortCount += 1;

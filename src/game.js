@@ -44,12 +44,12 @@ export class Game {
     this.elapsedTime += dt;
     this.environment.update(dt);
     this.partManager.update(dt);
-    this.budget.update(this.input);
+    this.budget.update(this.input, dt);
     if (!this.budget.isExhausted) {
       this.caliper.update(dt, this.input);
     }
     this.measurement.update(dt, this.caliper, this.partManager);
-    this.sorting.update(dt, this.caliper, this.partManager);
+    this.sorting.update(dt, this.caliper, this.partManager, this.budget);
 
     this._frameCount += 1;
     this._fpsTimer += dt;

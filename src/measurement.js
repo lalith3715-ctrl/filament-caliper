@@ -59,6 +59,7 @@ export class MeasurementSystem {
       if (clampJustPressed) {
         if (withinTolerance) {
           part.measured = true;
+          part.exactMatch = isExact;
           this.measuredCount += 1;
           if (isExact) this.exactCount += 1;
           this.lastResult = {
