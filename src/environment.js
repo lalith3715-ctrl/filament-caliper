@@ -13,12 +13,12 @@ export class LabEnvironment {
     this.height = height;
     this.time = 0;
 
-    // Background vacuum chambers
+    // Background vacuum chambers with tungsten-glow filaments
     this.chambers = [
-      { x: 110, y: 85, w: 84, h: 250, glow: "#38bdf8", phase: 0.0 },
-      { x: 240, y: 110, w: 68, h: 225, glow: "#22d3ee", phase: 1.4 },
-      { x: 650, y: 95, w: 92, h: 240, glow: "#818cf8", phase: 2.6 },
-      { x: 785, y: 120, w: 64, h: 215, glow: "#38bdf8", phase: 4.1 },
+      { x: 110, y: 85, w: 84, h: 250, glow: "#ff7b00", core: "#ffd166", phase: 0.0 },
+      { x: 240, y: 110, w: 68, h: 225, glow: "#ff8c1a", core: "#ffe08a", phase: 1.4 },
+      { x: 650, y: 95, w: 92, h: 240, glow: "#ff6a00", core: "#ffd166", phase: 2.6 },
+      { x: 785, y: 120, w: 64, h: 215, glow: "#ff9e2c", core: "#ffe8a3", phase: 4.1 },
     ];
 
     // Metal platforms (catwalks and floor deck)
@@ -64,16 +64,16 @@ export class LabEnvironment {
   _renderBackdrop(ctx) {
     const { width, height } = this;
 
-    // Wall gradient
+    // Dark industrial wall gradient
     const bgGrad = ctx.createLinearGradient(0, 0, 0, height);
-    bgGrad.addColorStop(0, "#0b1017");
-    bgGrad.addColorStop(0.65, "#111822");
-    bgGrad.addColorStop(1, "#0a0e14");
+    bgGrad.addColorStop(0, "#07080b");
+    bgGrad.addColorStop(0.65, "#0d1016");
+    bgGrad.addColorStop(1, "#060709");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
     // Subtle vertical wall panel seams
-    ctx.strokeStyle = "#1a2230";
+    ctx.strokeStyle = "#161922";
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 80; x < width; x += 80) {
@@ -83,9 +83,9 @@ export class LabEnvironment {
     ctx.stroke();
 
     // Horizontal structural beam
-    ctx.fillStyle = "#161d29";
+    ctx.fillStyle = "#12151c";
     ctx.fillRect(0, 42, width, 14);
-    ctx.fillStyle = "#222c3d";
+    ctx.fillStyle = "#2b221b";
     ctx.fillRect(0, 42, width, 2);
   }
 
@@ -122,69 +122,84 @@ export class LabEnvironment {
 
   _renderChambers(ctx) {
     for (const ch of this.chambers) {
-      const pulse = 0.65 + 0.35 * Math.sin(this.time * 2.2 + ch.phase);
+      const flicker =
+        0.78 +
+        0.16 * Math.sin(this.time * 2.6 + ch.phase) +
+        0.06 * Math.sin(this.time * 17.0 + ch.phase);
 
-      // Ambient glow behind tube
+      // Warm tungsten ambient bloom behind tube
       const glowGrad = ctx.createRadialGradient(
         ch.x + ch.w / 2,
         ch.y + ch.h / 2,
-        10,
+        8,
         ch.x + ch.w / 2,
         ch.y + ch.h / 2,
-        ch.w * 1.3
+        ch.w * 1.65
       );
-      glowGrad.addColorStop(0, `${ch.glow}33`);
+      glowGrad.addColorStop(0, `${ch.glow}44`);
+      glowGrad.addColorStop(0.5, `${ch.glow}18`);
       glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
       ctx.fillStyle = glowGrad;
-      ctx.fillRect(ch.x - 40, ch.y - 20, ch.w + 80, ch.h + 40);
+      ctx.fillRect(ch.x - 55, ch.y - 30, ch.w + 110, ch.h + 60);
 
       // Glass body
-      ctx.fillStyle = "rgba(20, 35, 52, 0.55)";
+      ctx.fillStyle = "rgba(18, 16, 15, 0.65)";
       ctx.fillRect(ch.x, ch.y, ch.w, ch.h);
 
-      // Internal glowing filament / plasma core
+      // Coiled glowing tungsten filament
       const coreX = ch.x + ch.w / 2;
+      const topY = ch.y + 26;
+      const botY = ch.y + ch.h - 26;
+
+      ctx.save();
+      ctx.shadowColor = ch.glow;
+      ctx.shadowBlur = 18 * flicker;
       ctx.strokeStyle = ch.glow;
-      ctx.globalAlpha = 0.45 * pulse;
-      ctx.lineWidth = 6;
+      ctx.globalAlpha = 0.75 * flicker;
+      ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(coreX, ch.y + 24);
-      ctx.lineTo(coreX, ch.y + ch.h - 24);
+      for (let y = topY; y <= botY; y += 6) {
+        const offset = Math.sin((y - topY) * 0.45) * 7;
+        if (y === topY) ctx.moveTo(coreX + offset, y);
+        else ctx.lineTo(coreX + offset, y);
+      }
       ctx.stroke();
 
-      ctx.globalAlpha = 0.85 * pulse;
-      ctx.lineWidth = 2;
+      // Hot inner tungsten core
+      ctx.strokeStyle = ch.core;
+      ctx.globalAlpha = 0.95 * flicker;
+      ctx.lineWidth = 1.6;
       ctx.stroke();
-      ctx.globalAlpha = 1;
+      ctx.restore();
 
-      // Rising vacuum bubbles/particles
-      ctx.fillStyle = ch.glow;
+      // Rising warm ember particles
+      ctx.fillStyle = ch.core;
       for (let i = 0; i < 4; i++) {
-        const progress = ((this.time * 0.25 + ch.phase + i * 0.25) % 1);
-        const by = ch.y + ch.h - 24 - progress * (ch.h - 48);
+        const progress = (this.time * 0.25 + ch.phase + i * 0.25) % 1;
+        const by = botY - progress * (botY - topY);
         const bx = coreX + Math.sin(this.time * 2 + i * 1.7) * (ch.w * 0.22);
-        ctx.globalAlpha = 0.5 * (1 - Math.abs(progress - 0.5) * 1.6);
+        ctx.globalAlpha = 0.55 * (1 - Math.abs(progress - 0.5) * 1.6);
         ctx.beginPath();
-        ctx.arc(bx, by, 2.2, 0, Math.PI * 2);
+        ctx.arc(bx, by, 2, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
 
       // Glass specular highlight
-      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
+      ctx.fillStyle = "rgba(255, 220, 180, 0.08)";
       ctx.fillRect(ch.x + 8, ch.y + 18, 8, ch.h - 36);
 
-      // Glass border
-      ctx.strokeStyle = "#4b627d";
+      // Glass border with subtle warm rim
+      ctx.strokeStyle = "#6e533c";
       ctx.lineWidth = 2;
       ctx.strokeRect(ch.x, ch.y, ch.w, ch.h);
 
-      // Top & bottom metal caps
-      ctx.fillStyle = "#2b3545";
+      // Top & bottom dark industrial metal caps
+      ctx.fillStyle = "#1f232b";
       ctx.fillRect(ch.x - 6, ch.y - 10, ch.w + 12, 18);
       ctx.fillRect(ch.x - 6, ch.y + ch.h - 8, ch.w + 12, 18);
 
-      ctx.strokeStyle = "#475569";
+      ctx.strokeStyle = "#4b3e34";
       ctx.lineWidth = 1;
       ctx.strokeRect(ch.x - 6, ch.y - 10, ch.w + 12, 18);
       ctx.strokeRect(ch.x - 6, ch.y + ch.h - 8, ch.w + 12, 18);

@@ -51,7 +51,7 @@ export class Game {
     this.environment.render(ctx);
 
     // HUD / Foundation status
-    ctx.fillStyle = "#8b949e";
+    ctx.fillStyle = "#ffb347";
     ctx.font = "13px monospace";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
