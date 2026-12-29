@@ -4,6 +4,7 @@ import { Caliper } from "./caliper.js";
 import { PartManager } from "./parts.js";
 import { MeasurementSystem } from "./measurement.js";
 import { SortingSystem } from "./sorting.js";
+import { MoveBudgetSystem } from "./budget.js";
 
 /**
  * Core Game class managing state, update loop, and rendering pipeline.
@@ -27,6 +28,7 @@ export class Game {
     this.partManager = new PartManager(width, height);
     this.measurement = new MeasurementSystem();
     this.sorting = new SortingSystem(width, height);
+    this.budget = new MoveBudgetSystem(40);
 
     this.elapsedTime = 0;
     this.fps = 0;
@@ -42,7 +44,10 @@ export class Game {
     this.elapsedTime += dt;
     this.environment.update(dt);
     this.partManager.update(dt);
-    this.caliper.update(dt, this.input);
+    this.budget.update(this.input);
+    if (!this.budget.isExhausted) {
+      this.caliper.update(dt, this.input);
+    }
     this.measurement.update(dt, this.caliper, this.partManager);
     this.sorting.update(dt, this.caliper, this.partManager);
 
@@ -73,8 +78,9 @@ export class Game {
     // Render player-controlled caliper
     this.caliper.render(ctx);
 
-    // Render measurement HUD
+    // Render measurement & move budget HUD
     this.measurement.render(ctx, width);
+    this.budget.render(ctx, width);
 
     // HUD / Foundation status
     ctx.fillStyle = "#ffb347";
