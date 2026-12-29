@@ -3,6 +3,7 @@ import { InputManager } from "./input.js";
 import { Caliper } from "./caliper.js";
 import { PartManager } from "./parts.js";
 import { MeasurementSystem } from "./measurement.js";
+import { SortingSystem } from "./sorting.js";
 
 /**
  * Core Game class managing state, update loop, and rendering pipeline.
@@ -25,6 +26,7 @@ export class Game {
     this.caliper = new Caliper(width / 2, height / 2, width, height);
     this.partManager = new PartManager(width, height);
     this.measurement = new MeasurementSystem();
+    this.sorting = new SortingSystem(width, height);
 
     this.elapsedTime = 0;
     this.fps = 0;
@@ -42,6 +44,7 @@ export class Game {
     this.partManager.update(dt);
     this.caliper.update(dt, this.input);
     this.measurement.update(dt, this.caliper, this.partManager);
+    this.sorting.update(dt, this.caliper, this.partManager);
 
     this._frameCount += 1;
     this._fpsTimer += dt;
@@ -60,6 +63,9 @@ export class Game {
 
     // Render 2D vacuum tube laboratory background
     this.environment.render(ctx);
+
+    // Render sorting bins
+    this.sorting.render(ctx);
 
     // Render incoming parts
     this.partManager.render(ctx);

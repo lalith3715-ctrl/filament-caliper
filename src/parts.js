@@ -1,12 +1,12 @@
 export const PX_PER_MM = 4;
 
 const PART_CATALOG = [
-  { type: "core", name: "Tungsten Core", widthMm: 12.0, toleranceMm: 0.3, height: 36, color: "#64748b", accent: "#ff8c1a" },
-  { type: "insulator", name: "Ceramic Insulator", widthMm: 18.5, toleranceMm: 0.5, height: 30, color: "#cbd5e1", accent: "#38bdf8" },
-  { type: "bushing", name: "Brass Bushing", widthMm: 9.5, toleranceMm: 0.3, height: 32, color: "#d97706", accent: "#ffd166" },
-  { type: "flange", name: "Vacuum Flange", widthMm: 24.0, toleranceMm: 0.8, height: 38, color: "#475569", accent: "#ff7b00" },
-  { type: "spool", name: "Filament Spool", widthMm: 15.0, toleranceMm: 0.5, height: 34, color: "#334155", accent: "#ffb347" },
-  { type: "quartz", name: "Quartz Tube", widthMm: 21.5, toleranceMm: 0.6, height: 32, color: "#1e293b", accent: "#7dd3fc" },
+  { type: "core", name: "Tungsten Core", category: "PRECISION", widthMm: 12.0, toleranceMm: 0.3, height: 36, color: "#64748b", accent: "#ff8c1a" },
+  { type: "insulator", name: "Ceramic Insulator", category: "STANDARD", widthMm: 18.5, toleranceMm: 0.5, height: 30, color: "#cbd5e1", accent: "#38bdf8" },
+  { type: "bushing", name: "Brass Bushing", category: "PRECISION", widthMm: 9.5, toleranceMm: 0.3, height: 32, color: "#d97706", accent: "#ffd166" },
+  { type: "flange", name: "Vacuum Flange", category: "HEAVY", widthMm: 24.0, toleranceMm: 0.8, height: 38, color: "#475569", accent: "#ff7b00" },
+  { type: "spool", name: "Filament Spool", category: "STANDARD", widthMm: 15.0, toleranceMm: 0.5, height: 34, color: "#334155", accent: "#ffb347" },
+  { type: "quartz", name: "Quartz Tube", category: "HEAVY", widthMm: 21.5, toleranceMm: 0.6, height: 32, color: "#1e293b", accent: "#7dd3fc" },
 ];
 
 /**
@@ -38,7 +38,9 @@ export class PartManager {
     }
 
     for (const part of this.parts) {
-      part.x += part.vx * dt;
+      if (!part.carried) {
+        part.x += part.vx * dt;
+      }
     }
 
     this.parts = this.parts.filter((p) => p.x - p.widthPx / 2 < this.width + 60);
@@ -52,6 +54,7 @@ export class PartManager {
     this.parts.push({
       type: spec.type,
       name: spec.name,
+      category: spec.category,
       widthMm: spec.widthMm,
       toleranceMm: spec.toleranceMm,
       widthPx,
@@ -62,6 +65,7 @@ export class PartManager {
       y: laneY,
       vx: 42 + Math.random() * 18,
       measured: false,
+      carried: false,
     });
   }
 
