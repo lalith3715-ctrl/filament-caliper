@@ -5,6 +5,7 @@ import { PartManager } from "./parts.js";
 import { MeasurementSystem } from "./measurement.js";
 import { SortingSystem } from "./sorting.js";
 import { MoveBudgetSystem } from "./budget.js";
+import { CollisionSystem } from "./collision.js";
 
 /**
  * Core Game class managing state, update loop, and rendering pipeline.
@@ -29,6 +30,7 @@ export class Game {
     this.measurement = new MeasurementSystem();
     this.sorting = new SortingSystem(width, height);
     this.budget = new MoveBudgetSystem(40);
+    this.collision = new CollisionSystem();
 
     this.elapsedTime = 0;
     this.fps = 0;
@@ -50,6 +52,12 @@ export class Game {
     }
     this.measurement.update(dt, this.caliper, this.partManager);
     this.sorting.update(dt, this.caliper, this.partManager, this.budget);
+    this.collision.update(
+      this.caliper,
+      this.partManager,
+      this.sorting,
+      this.environment
+    );
 
     this._frameCount += 1;
     this._fpsTimer += dt;
@@ -74,6 +82,9 @@ export class Game {
 
     // Render incoming parts
     this.partManager.render(ctx);
+
+    // Render collision contact highlights
+    this.collision.render(ctx);
 
     // Render player-controlled caliper
     this.caliper.render(ctx);
