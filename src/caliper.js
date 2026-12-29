@@ -12,16 +12,22 @@ export class Caliper {
   constructor(x, y, boundsWidth, boundsHeight) {
     this.x = x;
     this.y = y;
+    this.targetX = x;
+    this.targetY = y;
     this.boundsWidth = boundsWidth;
     this.boundsHeight = boundsHeight;
 
-    this.moveSpeed = 320;
-    this.jawSpeed = 140;
+    this.moveSpeed = 340;
+    this.jawSpeed = 150;
+    this.precisionMultiplier = 0.25;
+    this.smoothing = 18;
 
     this.minAperture = 14;
     this.maxAperture = 160;
     this.aperture = 64;
+    this.targetAperture = 64;
     this.isClamping = false;
+    this.isPrecisionMode = false;
   }
 
   /**
@@ -29,6 +35,11 @@ export class Caliper {
    * @param {import('./input.js').InputManager} input
    */
   update(dt, input) {
+    this.isPrecisionMode =
+      input.isKeyDown("ShiftLeft") || input.isKeyDown("ShiftRight");
+    const speedScale = this.isPrecisionMode ? this.precisionMultiplier : 1;
+
+    // Horizontal & vertical target positioning (WASD / Arrow keys or mouse drag)
     let dx = 0;
     let dy = 0;
     if (input.isKeyDown("KeyA") || input.isKeyDown("ArrowLeft")) dx -= 1;
@@ -38,27 +49,37 @@ export class Caliper {
 
     if (dx !== 0 || dy !== 0) {
       const len = Math.hypot(dx, dy);
-      this.x += (dx / len) * this.moveSpeed * dt;
-      this.y += (dy / len) * this.moveSpeed * dt;
+      this.targetX += (dx / len) * this.moveSpeed * speedScale * dt;
+      this.targetY += (dy / len) * this.moveSpeed * speedScale * dt;
     } else if (input.mouse.isDown) {
-      const lerp = Math.min(1, dt * 16);
-      this.x += (input.mouse.x - this.x) * lerp;
-      this.y += (input.mouse.y - this.y) * lerp;
+      this.targetX = input.mouse.x;
+      this.targetY = input.mouse.y;
     }
 
-    this.x = Math.max(40, Math.min(this.boundsWidth - 40, this.x));
-    this.y = Math.max(80, Math.min(this.boundsHeight - 80, this.y));
+    this.targetX = Math.max(40, Math.min(this.boundsWidth - 40, this.targetX));
+    this.targetY = Math.max(80, Math.min(this.boundsHeight - 80, this.targetY));
 
+    // Smooth jaw aperture adjustment (Q/E, [/], or mouse wheel)
     let jawDelta = 0;
     if (input.isKeyDown("KeyQ") || input.isKeyDown("BracketLeft")) jawDelta -= 1;
     if (input.isKeyDown("KeyE") || input.isKeyDown("BracketRight")) jawDelta += 1;
 
     const wheel = input.consumeWheelDelta();
     if (wheel !== 0) {
-      this.aperture -= wheel * 8;
+      const wheelStep = this.isPrecisionMode ? 2 : 8;
+      this.targetAperture -= wheel * wheelStep;
     }
-    this.aperture += jawDelta * this.jawSpeed * dt;
-    this.aperture = Math.max(this.minAperture, Math.min(this.maxAperture, this.aperture));
+    this.targetAperture += jawDelta * this.jawSpeed * speedScale * dt;
+    this.targetAperture = Math.max(
+      this.minAperture,
+      Math.min(this.maxAperture, this.targetAperture)
+    );
+
+    // Frame-rate independent exponential smoothing
+    const alpha = 1 - Math.exp(-this.smoothing * dt);
+    this.x += (this.targetX - this.x) * alpha;
+    this.y += (this.targetY - this.y) * alpha;
+    this.aperture += (this.targetAperture - this.aperture) * alpha;
 
     this.isClamping = input.isKeyDown("Space") || input.mouse.isDown;
   }
@@ -113,6 +134,7 @@ export class Caliper {
 
     // 4. Tungsten-glow measurement readout badge
     const mm = (this.aperture * 0.25).toFixed(1);
+    const label = this.isPrecisionMode ? `${mm} mm [FINE]` : `${mm} mm`;
     ctx.save();
     ctx.shadowColor = "#ff7b00";
     ctx.shadowBlur = this.isClamping ? 12 : 6;
@@ -120,7 +142,7 @@ export class Caliper {
     ctx.font = "bold 12px monospace";
     ctx.textAlign = "center";
     ctx.textBaseline = "bottom";
-    ctx.fillText(`${mm} mm`, this.x, beamY - 34);
+    ctx.fillText(label, this.x, beamY - 34);
     ctx.restore();
 
     ctx.restore();
